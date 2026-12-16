@@ -119,6 +119,10 @@ export class Pit extends JsonPitBase implements Iterable<PitItems> {
 		}
 	}
 	private append(row: Row) {
+		// Mirror JsonPit.AppendFragment only on live writes. Replay must preserve
+		// historical revisions, even when two payloads differ only in time.
+		const latest = this.histories.get(row.Id)?.history[0];
+		if (latest && encode({ ...latest, Modified: row.Modified }) === encode(row)) return false;
 		const snapshot = rowOf(copy(row));
 		if (!this.ingest(snapshot)) return false;
 		this.dirty.push(snapshot);

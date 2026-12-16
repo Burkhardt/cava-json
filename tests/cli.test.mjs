@@ -127,3 +127,42 @@ test("A corrupt archive blocks retirement of loose events", (t) => {
 	assert.equal(JSON.parse(r.stdout).Succeeded, false);
 	assert.ok(existsSync(event));
 });
+test("Repeat and mixed seed batches count source entries and preserve history", (t) => {
+	const { run, root } = fixture(t);
+	const file = join(root, "input.json");
+	writeFileSync(
+		file,
+		JSON.stringify([{ Id: "A", Name: "Max" }, { Id: "A", Name: "Max" }, { Id: "B", Name: "Bob" }]),
+	);
+	assert.match(run("seed", "Driver", "-s", file), /2 written, 1 unchanged/);
+	assert.match(run("add", "Driver", "-s", file, "--patch"), /0 written, 3 unchanged/);
+	writeFileSync(file, JSON.stringify([{ Id: "A", Name: "Alex" }, { Id: "B", Name: "Bob" }]));
+	assert.match(run("seed", "Driver", "-s", file, "-x"), /1 written, 1 unchanged/);
+	assert.equal(run("history", "Driver", "A", "--json").length, 2);
+	assert.equal(run("history", "Driver", "B", "--json").length, 1);
+});
+test("Local CLI distinguishes repeat, missing target and empty match", (t) => {
+	const { root, run } = fixture(t);
+	const file = join(root, "drivers.json");
+	writeFileSync(file, '[{"Id":"A","Name":"Max"}]');
+	assert.match(run("seed", "Driver", "-s", file), /1 written, 0 unchanged/);
+	assert.match(run("seed", "Driver", "-s", file), /0 written, 1 unchanged/);
+	assert.equal(JSON.parse(run("get", "Driver", "A", "--select", "Name")), "Max");
+	assert.match(run("list", "-al"), /local directory[\s\S]*Driver.*KB/);
+	assert.deepEqual(run("grep", "absent", "Driver", "--json"), []);
+	for (
+		const args of [["grep", "Max", "Missing", "--json"], ["list", "--json"], [
+			"get",
+			"Driver",
+			"A",
+			"--where",
+			"Name == 'Max'",
+		]]
+	) {
+		const r = spawnSync(process.execPath, ["dist/cli.js", ...args, "-n", "-r", root]);
+		assert.equal(r.status, 1);
+	}
+	assert.equal(run("history", "Driver", "A", "--json").length, 1);
+	assert.match(run("del", "Driver", "A"), /Deleted item 'A'/);
+	assert.deepEqual(run("get", "Driver", "--json"), []);
+});

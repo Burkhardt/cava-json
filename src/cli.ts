@@ -21,6 +21,8 @@ const switches = new Map(Object.entries({
 	"-n": "nologo",
 	"-b": "debug",
 	"-w": "window",
+	"--retain-window": "window",
+	"--require-exist": "patch",
 	"-x": "patch",
 	"--require-existing": "patch",
 	"--id-exists": "patch",
@@ -60,7 +62,7 @@ function parse(args: string[]) {
 			else words.push(arg);
 			continue;
 		}
-		if (verb === "list" && /^-([al]{2})$/.test(arg)) {
+		if (verb === "list" && (arg === "-la" || arg === "-al")) {
 			flags.add("all");
 			flags.add("long");
 			continue;
@@ -86,6 +88,11 @@ function parse(args: string[]) {
 		} else throw Error("Expected a command");
 	}
 	const allowed = new Set(("pitroot cloud nologo debug window json " + options[verb]).split(" "));
+	if (verb === "list") {
+		allowed.delete("json");
+		allowed.delete("window");
+	}
+	if (verb.startsWith("delete-")) allowed.delete("json");
 	for (const k of flags) if (!k || !allowed.has(k)) throw Error("Unexpected option --" + k + " for " + verb);
 	return { words, verb, values, without, has: (k: string) => flags.has(k) };
 }
@@ -175,18 +182,19 @@ async function run() {
 	}
 	if (has("debug")) console.error("[cava] " + verb + " " + (root ?? cloud ?? ""));
 	if (verb === "list") {
-		if (!root || words.length || has("all") && (cloud || local)) {
+		if (!root || words.length || has("all") && cloud) {
 			throw Error("Expected list -r <tenant|path> with one cloud or --all");
 		}
+		const all = has("all") && !local;
 		const roots = local ? [undefined] : cloud ? [cloud] : providers;
 		const names: string[] = [];
 		for (const provider of roots) {
 			const dir = provider ? tenant(provider) : new RaiPath(resolve(root));
 			const found = discover(dir), path = dir.fullPath.endsWith(sep) ? dir.fullPath : dir.fullPath + sep;
-			if (!found.length && provider && !cloud && !has("all")) continue;
+			if (!found.length && provider && !cloud && !all) continue;
 			if (!json) {
 				console.log(
-					has("all")
+					all
 						? "[" + provider + "] (" + path + "): " +
 							(found.length ? found.length + " pit(s) found" : "No pits found.")
 						: "Found " + found.length + " pit(s) in " +
@@ -210,9 +218,9 @@ async function run() {
 					);
 				}
 			}
-			if (!has("all")) break;
+			if (!all) break;
 		}
-		if (!names.length && !local && !cloud && !has("all") && !json) {
+		if (!names.length && !local && !cloud && !all && !json) {
 			console.log("No pits found under tenant root '" + root + "' across configured clouds.");
 		}
 		return json ? names : undefined;
@@ -240,6 +248,7 @@ async function run() {
 			: new RaiPath(process.cwd());
 		const single = new Pit(dir, { readOnly: true });
 		const pits = existsSync(single.file.fullName) ? [single] : discover(dir), hits = [];
+		if (!pits.length) throw Error("Specify an existing pit for this query.");
 		for (const pit of pits) {
 			for (const row of pit.query(undefined, q) as Document[]) {
 				const fields = v.property
@@ -336,23 +345,31 @@ async function run() {
 			}
 			item.deletePropertyPath(key);
 		} else pit.deleteItem(id);
-		return pit.save();
+		await pit.save();
+		const operation = verb === "delete-item"
+			? "Deleted item '" + id + "'"
+			: "Deleted property '" + key + "' from item '" + id + "'";
+		console.log(style.paint("\ueab2 " + operation + " in " + pit.file.fullName, "92"));
+		return;
 	}
 	if (!v.source) throw Error("Expected --source");
 	const batches = pits.map((p) => {
 		const stem = resolve(v.source, p.directory.name);
 		const rows = seedRows(wwwa ? (existsSync(stem + ".json5") ? stem + ".json5" : stem + ".json") : v.source);
 		if (has("patch") && rows.some((r) => !p.get(r.Id))) throw Error("Missing seed target");
-		for (const row of rows) p.add(row);
-		return { p, rows };
+		const unchanged: string[] = [];
+		for (const row of rows) if (!p.add(row)) unchanged.push(row.Id);
+		return { p, rows, unchanged };
 	});
 	const results = [];
-	for (const { p, rows } of batches) {
+	for (const { p, rows, unchanged } of batches) {
 		const result = await p.save();
 		results.push(result);
+		if (has("debug")) console.error("[cava] Unchanged IDs: " + encode(unchanged));
 		if (!json) {
 			console.log(
-				"[cava] " + rows.length + " source items: " + result.outcome + " (Pit '" + p.directory.name + "').",
+				"[cava] " + rows.length + " source items: " + (rows.length - unchanged.length) + " written, " +
+					unchanged.length + " unchanged (Pit '" + p.directory.name + "').",
 			);
 		}
 	}
