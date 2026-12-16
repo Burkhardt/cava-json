@@ -33,6 +33,13 @@ npm install --no-save ../lastro
 npm test
 ```
 
+## Find a command
+
+Run `cava -h` for the full command list and `cava grep -h` for search options.
+Use `-n` to suppress the terminal heading. Use `--json` for scripts.
+The 4.9.0 checkout includes the expanded interface. The original bootstrap
+preview has limited help and fewer commands.
+
 ## Try a local pit
 
 Run these commands in a scratch project. The explicit root keeps the example
@@ -40,10 +47,10 @@ away from your configured cloud drives.
 
 ```sh
 root=$(mktemp -d)
-printf '%s\n' '{"Id":"Max","Team":"Blue","Lap":1}' | npx cava add Driver --source - --root "$root"
-printf '%s\n' '{"Id":"Max","Lap":2}' | npx cava add Driver --source - --root "$root"
-npx cava get Driver Max --select Team,Lap --root "$root" --json
-npx cava history Driver Max --revisions --root "$root" --json
+printf '%s\n' '{"Id":"Max","Team":"Blue","Lap":1}' | npx cava add Driver --source - --pitroot "$root"
+printf '%s\n' '{"Id":"Max","Lap":2}' | npx cava add Driver --source - --pitroot "$root"
+npx cava get Driver Max --select Team,Lap --pitroot "$root" --json
+npx cava history Driver Max --revisions --pitroot "$root" --json
 ```
 
 The second change updates the lap and preserves the team. Use `--patch`

@@ -142,13 +142,13 @@ export class Ticket {
 		return Date.now() < this.expires && fields?.[0] === "Held" && fields[1] === owner &&
 			fields[2] === this.claim;
 	}
-	release() {
+	release(retainWindow = false) {
 		if (!this.claim) return;
 		if (this.matchesClaim()) {
 			this.master.writeAllText(["Returned", owner, this.claim, now(), machine].join("|"));
 			bans.set(this.master.fullName, Date.now() + this.window);
 		}
-		if (read(this.processFlag.fullName)?.trim().endsWith("|" + this.claim)) {
+		if (!retainWindow && read(this.processFlag.fullName)?.trim().endsWith("|" + this.claim)) {
 			fs.unlinkSync(this.processFlag.fullName);
 		}
 		this.claim = "";

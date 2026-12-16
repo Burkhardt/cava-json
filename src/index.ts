@@ -77,8 +77,13 @@ export class Pit extends JsonPitBase implements Iterable<PitItems> {
 	private seenCanonical = false;
 	private closed = false;
 	private saving = false;
-	constructor(directory: RaiPath, options: { readOnly?: boolean; unflagged?: boolean } = {}) {
+	private readonly retainWindow: boolean;
+	constructor(
+		directory: RaiPath,
+		options: { retainWindow?: boolean; readOnly?: boolean; unflagged?: boolean } = {},
+	) {
 		super(directory, options.readOnly ?? false, options.unflagged ?? false);
+		this.retainWindow = options.retainWindow ?? false;
 		this.reload();
 	}
 	private check(write = false) {
@@ -246,7 +251,7 @@ export class Pit extends JsonPitBase implements Iterable<PitItems> {
 			return new PitSaveResult("Wrote");
 		} finally {
 			this.saving = false;
-			ticket.release();
+			ticket.release(this.retainWindow);
 		}
 	}
 	saveWithOutcome(force = false) {

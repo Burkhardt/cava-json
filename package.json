@@ -32,6 +32,7 @@
   },
   "dependencies": {
     "@raikeep/lastro": "4.9.0",
+    "fflate": "0.8.4",
     "json5": "2.2.3"
   },
   "devDependencies": {
