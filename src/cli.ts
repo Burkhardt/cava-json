@@ -72,7 +72,9 @@ function parse(args: string[]) {
 			: switches.get(arg) ?? (arg.startsWith("--") ? arg.slice(2) : arg);
 		if (takesValue.has(key)) {
 			const val = args[++i];
-			if (!val || val.startsWith("-") && val !== "-") throw Error("Missing value for " + arg);
+			if (!val || val.startsWith("-") && !(key === "source" && val === "-")) {
+				throw Error("Missing value for " + arg);
+			}
 			if (key === "without") without.push(val);
 			else values[key] = val;
 		}
@@ -92,7 +94,7 @@ function parse(args: string[]) {
 		allowed.delete("json");
 		allowed.delete("window");
 	}
-	if (verb.startsWith("delete-")) allowed.delete("json");
+	if (verb === "seed" || verb.startsWith("delete-")) allowed.delete("json");
 	for (const k of flags) if (!k || !allowed.has(k)) throw Error("Unexpected option --" + k + " for " + verb);
 	return { words, verb, values, without, has: (k: string) => flags.has(k) };
 }
@@ -169,15 +171,23 @@ async function run() {
 	}
 	const { verb, words, values: v, has, without } = parse(args);
 	const [name, id, key] = words, wwwa = has("wwwa"), json = has("json");
+	if (wwwa && verb === "seed" && (has("patch") || v.source === "-")) {
+		throw Error("Bulk seed requires a directory and cannot use --patch");
+	}
+	if (wwwa && without.length) throw Error("--without requires one named pit.");
+	if (v.at) ticks(v.at);
 	const root = v.pitroot, cloud = v.cloud;
 	const local = root && (isAbsolute(root) || root.startsWith(".") || !cloud && existsSync(root));
 	const providers = configuredProviders();
+	if (cloud && !providers.some((p) => p.toLowerCase() === cloud.toLowerCase())) {
+		throw Error("Unknown cloud provider " + cloud);
+	}
 	function tenant(provider: string) {
 		return root ? Os.CloudRoot(provider).join(new RaiRelPath(root)) : Os.CloudRoot(provider);
 	}
 	if (cloud && local) throw Error("Choose a tenant or an explicit local directory");
 	const q: Query = { where: v.where, select: v.select, at: v.at, without, withDeleted: has("with-deleted") };
-	if (!json && !has("nologo") && !["get", "history"].includes(verb)) {
+	if (!json && !has("nologo") && !["get", "history", "revoke", "reinstate"].includes(verb)) {
 		console.log(style.heading("cava", version));
 	}
 	if (has("debug")) console.error("[cava] " + verb + " " + (root ?? cloud ?? ""));
@@ -340,7 +350,10 @@ async function run() {
 		const item = pit.get(id);
 		if (!item) throw Error("Item not found");
 		if (verb === "delete-property") {
-			if (!key || ["Id", "Deleted", "Modified", "$JsonPitDecision"].includes(key.split(".")[0])) {
+			if (
+				!key || key.split(".").some((part) => !part.trim()) ||
+				["Id", "Deleted", "Modified", "$JsonPitDecision"].includes(key.split(".")[0])
+			) {
 				throw Error("Invalid property path");
 			}
 			item.deletePropertyPath(key);
@@ -355,7 +368,7 @@ async function run() {
 	if (!v.source) throw Error("Expected --source");
 	const batches = pits.map((p) => {
 		const stem = resolve(v.source, p.directory.name);
-		const rows = seedRows(wwwa ? (existsSync(stem + ".json5") ? stem + ".json5" : stem + ".json") : v.source);
+		const rows = seedRows(wwwa ? stem + ".json5" : v.source);
 		if (has("patch") && rows.some((r) => !p.get(r.Id))) throw Error("Missing seed target");
 		const unchanged: string[] = [];
 		for (const row of rows) if (!p.add(row)) unchanged.push(row.Id);

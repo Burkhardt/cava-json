@@ -161,7 +161,9 @@ function archive(dir: RaiPath, apply: boolean, r: Document) {
 function duration(input: string) {
 	const m = /^(?:(\d+)\.)?(\d+):([0-5]\d):([0-5]\d)$/.exec(input);
 	if (!m) throw Error("Expected [days.]hh:mm:ss");
-	return (((Number(m[1] || 0) * 24 + Number(m[2])) * 60 + Number(m[3])) * 60 + Number(m[4])) * 1000;
+	const ms = (((Number(m[1] || 0) * 24 + Number(m[2])) * 60 + Number(m[3])) * 60 + Number(m[4])) * 1000;
+	if (!Number.isFinite(ms) || ms <= 0) throw Error("Expected a positive duration");
+	return ms;
 }
 export async function maintenance(pit: Pit, has: (key: string) => boolean, older?: string) {
 	const apply = has("apply"), repair = has("repair-legacy-extensions"), prune = has("prune-process-flags");

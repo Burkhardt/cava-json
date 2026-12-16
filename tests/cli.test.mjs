@@ -95,7 +95,7 @@ test("WWWA maintenance does not invent missing members and strict seed checks ev
 	assert.equal(failure.status, 1);
 	assert.equal(run("get", "Person", "Max", "--select", "Team", "--json"), "Blue");
 	for (const name of ["Person", "Object", "Place", "Activity"]) {
-		writeFileSync(join(root, name + ".json"), JSON.stringify({ Id: name + "1" }));
+		writeFileSync(join(root, name + ".json5"), JSON.stringify({ Id: name + "1" }));
 	}
 	run("seed", "--wwwa", "--source", root);
 	assert.deepEqual(Object.keys(run("get", "--wwwa", "--json")).sort(), [
@@ -165,4 +165,16 @@ test("Local CLI distinguishes repeat, missing target and empty match", (t) => {
 	assert.equal(run("history", "Driver", "A", "--json").length, 1);
 	assert.match(run("del", "Driver", "A"), /Deleted item 'A'/);
 	assert.deepEqual(run("get", "Driver", "--json"), []);
+});
+
+test("Strict quartet aliases fail before a writer opens", (t) => {
+	const { root } = fixture(t);
+	for (const option of ["-x", "--id-exists", "--patch", "--require-exist", "--require-existing"]) {
+		const result = spawnSync(process.execPath, [
+			"dist/cli.js", "add", "--wwwa", "-s", root, option, "-r", root, "-n",
+		], { encoding: "utf8" });
+		assert.equal(result.status, 1);
+		assert.match(result.stderr, /--patch/);
+		assert.deepEqual(readdirSync(root), []);
+	}
 });

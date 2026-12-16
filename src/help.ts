@@ -83,7 +83,7 @@ const catalog: Record<string, (string | HelpRow)[]> = {
 		["-s, --source <file>", "", "Source file for import (JSON or JSON5)"],
 		["-x, --id-exists", "", "seed only: require every ID to exist in living state"],
 		["--patch", "", "Alias for --id-exists"],
-		["--wwwa", "", "Seed the four WWWA pits from a source directory."],
+		["--wwwa", "", "Seed the four WWWA pits from a directory. Requires ordinary seed without --patch."],
 	],
 	"export": [
 		"Usage: cava export (<PitName>|--wwwa) (--out-dir <dir>|--json) [--at <ISO-8601 timestamp>] [options]",
