@@ -1,0 +1,63 @@
+[
+  {
+    "Fragment": {
+      "Id": "A",
+      "Modified": "2026-12-14T12:00:00.0000001Z",
+      "Deleted": false,
+      "Data": {
+        "Zip": 8001,
+        "ℝ": "Durban 🌊",
+        "Null": null
+      },
+      "Values": [
+        1.0,
+        -4,
+        1e-07,
+        true
+      ],
+      "RevisionId": "business"
+    },
+    "Bytes": "{s44617461;{s4e756c6c;ns5a6970;i8001;se2849d;s44757262616e20f09f8c8a;}s44656c65746564;fs4964;s41;s4d6f646966696564;i639328464000000001;s5265766973696f6e4964;s627573696e657373;s56616c756573;[d3ff0000000000000;i-4;d3e7ad7f29abcaf48;t]}",
+    "RevisionId": "r1-234ed8c29def59167283a949ca4751a1f25f39e9a718427dac757a80fad6429a"
+  },
+  {
+    "Fragment": {
+      "Data": {
+        "Null": null,
+        "ℝ": "Durban 🌊",
+        "Zip": 8001
+      },
+      "Values": [
+        1.0,
+        -4,
+        1e-07,
+        true
+      ],
+      "RevisionId": "business",
+      "Modified": "2026-12-14T14:00:00.0000001+02:00",
+      "Id": "A",
+      "Deleted": false
+    },
+    "Bytes": "{s44617461;{s4e756c6c;ns5a6970;i8001;se2849d;s44757262616e20f09f8c8a;}s44656c65746564;fs4964;s41;s4d6f646966696564;i639328464000000001;s5265766973696f6e4964;s627573696e657373;s56616c756573;[d3ff0000000000000;i-4;d3e7ad7f29abcaf48;t]}",
+    "RevisionId": "r1-234ed8c29def59167283a949ca4751a1f25f39e9a718427dac757a80fad6429a"
+  },
+  {
+    "Fragment": {
+      "Id": "A",
+      "Modified": "2026-12-14T12:00:00.0000001Z",
+      "Deleted": false,
+      "Email": "new"
+    },
+    "Bytes": "{s44656c65746564;fs456d61696c;s6e6577;s4964;s41;s4d6f646966696564;i639328464000000001;}",
+    "RevisionId": "r1-4af546f29b614f6838ebc0f6afd89bfafada3cc6b5eb73d94c69729230f4298c"
+  },
+  {
+    "Fragment": {
+      "Id": "A",
+      "Modified": "2026-12-14T12:00:00.0000002Z",
+      "Deleted": true
+    },
+    "Bytes": "{s44656c65746564;ts4964;s41;s4d6f646966696564;i639328464000000002;}",
+    "RevisionId": "r1-becdb17f4490fcfae9cf26e00f793d163e2da40fbef2766915a254544a9d8777"
+  }
+]

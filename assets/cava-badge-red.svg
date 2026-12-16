@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Cava / Cava-JSON (Excavated Pit & Persistence) — Cascais Red Badge -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#D22B2B"/>
+  <!-- Excavated pit interior -->
+  <rect x="18" y="21" width="28" height="26" fill="#FDE68A" opacity="0.16"/>
+  <!-- Open-top pit shaft with ground lips -->
+  <polyline points="10,21 18,21 18,47 46,47 46,21 54,21" fill="none" stroke="#FDE68A" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Stored JSON strata inside pit -->
+  <line x1="23" y1="29" x2="41" y2="29" stroke="#FDE68A" stroke-width="2.2" stroke-linecap="round" opacity="0.88"/>
+  <line x1="23" y1="36.5" x2="41" y2="36.5" stroke="#FDE68A" stroke-width="2.2" stroke-linecap="round" opacity="0.88"/>
+  <!-- Sub-pit bedrock line -->
+  <line x1="18" y1="53" x2="46" y2="53" stroke="#FDE68A" stroke-width="2.0" opacity="0.85" stroke-linecap="round"/>
+  <!-- Heraldic Green Hearth anchored on pit floor -->
+  <circle cx="32" cy="47" r="4.2" fill="#1E5631" stroke="#FDE68A" stroke-width="1.3"/>
+  <circle cx="32" cy="47" r="1.5" fill="#FDE68A"/>
+  <!-- Azure Zenith Pearl -->
+  <circle cx="32" cy="10.5" r="3.2" fill="#1D4ED8" stroke="#FDE68A" stroke-width="1.2"/>
+</svg>

@@ -1,0 +1,44 @@
+{
+  "name": "@raikeep/cava-json",
+  "version": "4.9.0",
+  "description": "Native TypeScript JsonPit history, replication and revision decisions",
+  "keywords": [
+    "raikeep",
+    "deno",
+    "typescript",
+    "cava"
+  ],
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/Burkhardt/cava-json#readme",
+  "bugs": "https://github.com/Burkhardt/cava-json/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Burkhardt/cava-json.git"
+  },
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@raikeep/lastro": "4.9.0",
+    "json5": "2.2.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "typescript": "5.9.3"
+  },
+  "bin": {
+    "cava": "dist/cli.js"
+  }
+}
