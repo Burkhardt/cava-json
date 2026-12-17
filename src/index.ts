@@ -246,7 +246,7 @@ export class Pit extends JsonPitBase implements Iterable<PitItems> {
 			const text = encode(this.enabled || activate ? { Format: format, Histories: groups } : groups);
 			if (cloud) this.file.publish(this.dirty);
 			if (this.file.snapshot().text !== original || !owns()) return publish();
-			new TextFile(this.directory, this.file.filename).writeAllText(text);
+			new TextFile(this.directory, this.file.filename).writeInPlace(text);
 			if (this.file.snapshot().text !== text) throw new Error("Canonical verification failed");
 			this.seenCanonical = true;
 			this.enabled ||= activate;

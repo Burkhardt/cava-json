@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import { hostname } from "node:os";
 import path from "node:path";
@@ -74,32 +73,6 @@ export class PitTiming {
 const machine = hostname().split(".")[0];
 export const owner = machine + "-cava-" + process.pid;
 const bans = new Map<string, number>();
-// Only the read/replace of Master.flag needs local serialization. Cloud
-// clients must never see this host's temporary claim file.
-export function cloudClaimFile(dir: RaiPath) {
-	const folder = Os.TempDir.join("raikeep-cava-claims");
-	if (Os.cloudFor(folder)) throw new Error("Cava requires a non-cloud TempDir for claims");
-	const canonical = fs.realpathSync(dir.fullPath);
-	const key = hash(process.platform === "win32" ? canonical.toLowerCase() : canonical);
-	return new RaiFile(folder.mkdir(), key + ".cava-claim");
-}
-
-export async function releaseClaim(gate: RaiFile, token: string, unlink = fs.unlinkSync) {
-	for (let attempt = 0;; attempt++) {
-		try {
-			// A delayed retry must never remove a successor's claim.
-			if (attempt && read(gate.fullName) !== token) return;
-			unlink(gate.fullName);
-			return;
-		} catch (e) {
-			const code = (e as NodeJS.ErrnoException).code;
-			if (code === "ENOENT") return;
-			if (attempt >= 4 || !["EACCES", "EBUSY", "EPERM"].includes(code ?? "")) throw e;
-			await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** attempt));
-		}
-	}
-}
-
 export class Ticket {
 	private claim = "";
 	private expires = 0;
@@ -118,48 +91,36 @@ export class Ticket {
 	async acquire(cloud: ReturnType<typeof Os.cloudFor>) {
 		if (this.conflictingMaster()) return false;
 		const t = await PitTiming.load(this.dir, cloud);
-		// Non-cloud pits retain the shared Python/Cava claim path.
-		const gate = cloud ? cloudClaimFile(this.dir) : new RaiFile(this.dir, ".cava-claim");
-		const token = owner + ":" + randomUUID();
-		try {
-			gate.writeNewDurable(token);
-		} catch (e) {
-			if ((e as NodeJS.ErrnoException).code === "EEXIST") return false;
-			throw e;
-		}
+		// Master.flag is the sole ticket. Treat an empty in-progress write as unavailable.
 		let ready = 0;
-		try {
-			const start = Date.now();
-			this.window = (t.pit + t.buffer) * 1000;
-			if (start < (bans.get(this.master.fullName) ?? 0)) return false;
-			const old = read(this.master.fullName)?.trim();
-			let written = "", host = "";
-			if (old) {
-				let fields = old.split("|");
-				if (fields.length === 2) fields = ["Held", ...fields, "", ""];
-				const [state, id, claimed, last, previous] = fields;
-				if (fields.length !== 5 || !id || !Number.isFinite(Date.parse(claimed))) return false;
-				if (state === "Held") {
-					if (start < Date.parse(claimed) + 1000 * t.ticket) return false;
-					ready = start + this.window;
-				} else if (state === "Returned" && previous && Number.isFinite(Date.parse(last))) {
-					if (
-						(cloud ? previous.toLowerCase() === machine.toLowerCase() : id === owner) &&
-						start < Date.parse(last) + this.window
-					) return false;
-					ready = Math.min(Date.parse(last), start) + this.window;
-				} else return false;
-				written = last;
-				host = previous;
-			}
-			this.claim = now();
-			this.expires = start + t.ticket * 1000;
-			this.master.writeAllText(["Held", owner, this.claim, written, host].join("|"));
-			this.processFlag.writeAllText(machine + ":cava:" + process.pid + "|" + this.claim);
-			ready = Math.max(ready, start + (t.flag + t.buffer) * 1000);
-		} finally {
-			await releaseClaim(gate, token);
+		const start = Date.now();
+		this.window = (t.pit + t.buffer) * 1000;
+		if (start < (bans.get(this.master.fullName) ?? 0)) return false;
+		const old = read(this.master.fullName)?.trim();
+		let written = "", host = "";
+		if (old !== undefined) {
+			let fields = old.split("|");
+			if (fields.length === 2) fields = ["Held", ...fields, "", ""];
+			const [state, id, claimed, last, previous] = fields;
+			if (fields.length !== 5 || !id || !Number.isFinite(Date.parse(claimed))) return false;
+			if (state === "Held") {
+				if (start < Date.parse(claimed) + 1000 * t.ticket) return false;
+				ready = start + this.window;
+			} else if (state === "Returned" && previous && Number.isFinite(Date.parse(last))) {
+				if (
+					(cloud ? previous.toLowerCase() === machine.toLowerCase() : id === owner) &&
+					start < Date.parse(last) + this.window
+				) return false;
+				ready = Math.min(Date.parse(last), start) + this.window;
+			} else return false;
+			written = last;
+			host = previous;
 		}
+		this.claim = now();
+		this.expires = start + t.ticket * 1000;
+		this.master.writeInPlace(["Held", owner, this.claim, written, host].join("|"));
+		this.processFlag.writeInPlace(machine + ":cava:" + process.pid + "|" + this.claim);
+		ready = Math.max(ready, start + (t.flag + t.buffer) * 1000);
 		if (cloud) await new Promise((resolve) => setTimeout(resolve, Math.max(0, ready - Date.now())));
 		return this.owns();
 	}
@@ -174,7 +135,7 @@ export class Ticket {
 	release(retainWindow = false) {
 		if (!this.claim) return;
 		if (this.matchesClaim()) {
-			this.master.writeAllText(["Returned", owner, this.claim, now(), machine].join("|"));
+			this.master.writeInPlace(["Returned", owner, this.claim, now(), machine].join("|"));
 			bans.set(this.master.fullName, Date.now() + this.window);
 		}
 		if (!retainWindow && read(this.processFlag.fullName)?.trim().endsWith("|" + this.claim)) {
