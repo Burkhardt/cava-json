@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import { hostname } from "node:os";
 import path from "node:path";
@@ -73,6 +74,32 @@ export class PitTiming {
 const machine = hostname().split(".")[0];
 export const owner = machine + "-cava-" + process.pid;
 const bans = new Map<string, number>();
+// Only the read/replace of Master.flag needs local serialization. Cloud
+// clients must never see this host's temporary claim file.
+export function cloudClaimFile(dir: RaiPath) {
+	const folder = Os.TempDir.join("raikeep-cava-claims");
+	if (Os.cloudFor(folder)) throw new Error("Cava requires a non-cloud TempDir for claims");
+	const canonical = fs.realpathSync(dir.fullPath);
+	const key = hash(process.platform === "win32" ? canonical.toLowerCase() : canonical);
+	return new RaiFile(folder.mkdir(), key + ".cava-claim");
+}
+
+export async function releaseClaim(gate: RaiFile, token: string, unlink = fs.unlinkSync) {
+	for (let attempt = 0;; attempt++) {
+		try {
+			// A delayed retry must never remove a successor's claim.
+			if (attempt && read(gate.fullName) !== token) return;
+			unlink(gate.fullName);
+			return;
+		} catch (e) {
+			const code = (e as NodeJS.ErrnoException).code;
+			if (code === "ENOENT") return;
+			if (attempt >= 4 || !["EACCES", "EBUSY", "EPERM"].includes(code ?? "")) throw e;
+			await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** attempt));
+		}
+	}
+}
+
 export class Ticket {
 	private claim = "";
 	private expires = 0;
@@ -91,9 +118,11 @@ export class Ticket {
 	async acquire(cloud: ReturnType<typeof Os.cloudFor>) {
 		if (this.conflictingMaster()) return false;
 		const t = await PitTiming.load(this.dir, cloud);
-		const gate = new RaiFile(this.dir, ".cava-claim");
+		// Non-cloud pits retain the shared Python/Cava claim path.
+		const gate = cloud ? cloudClaimFile(this.dir) : new RaiFile(this.dir, ".cava-claim");
+		const token = owner + ":" + randomUUID();
 		try {
-			gate.writeNewDurable(owner);
+			gate.writeNewDurable(token);
 		} catch (e) {
 			if ((e as NodeJS.ErrnoException).code === "EEXIST") return false;
 			throw e;
@@ -129,7 +158,7 @@ export class Ticket {
 			this.processFlag.writeAllText(machine + ":cava:" + process.pid + "|" + this.claim);
 			ready = Math.max(ready, start + (t.flag + t.buffer) * 1000);
 		} finally {
-			fs.unlinkSync(gate.fullName);
+			await releaseClaim(gate, token);
 		}
 		if (cloud) await new Promise((resolve) => setTimeout(resolve, Math.max(0, ready - Date.now())));
 		return this.owns();
