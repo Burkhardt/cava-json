@@ -1,6 +1,6 @@
 {
   "name": "@raikeep/cava-json",
-  "version": "4.9.0",
+  "version": "5.0.0",
   "description": "Native TypeScript JsonPit history, replication and revision decisions",
   "keywords": [
     "raikeep",
@@ -31,7 +31,7 @@
     "test": "npm run build && node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "@raikeep/lastro": "4.9.0",
+    "@raikeep/lastro": "5.0.0",
     "fflate": "0.8.4",
     "json5": "2.2.3"
   },

@@ -17,10 +17,10 @@ The public preview is available with `npm install @raikeep/cava-json@bootstrap @
 Use Node.js 22.14 or newer. Once the coordinated release is available, install it with
 
 ```sh
-npm install @raikeep/cava-json@4.9.0 @raikeep/lastro@4.9.0
+npm install @raikeep/cava-json@5.0.0 @raikeep/lastro@5.0.0
 ```
 
-Deno can import `npm:@raikeep/cava-json@4.9.0`. For the preview use
+Deno can import `npm:@raikeep/cava-json@5.0.0`. For the preview use
 `npm:@raikeep/cava-json@0.0.0-bootstrap.0`.
 
 For a source checkout before the release, build the matching Lastro checkout
