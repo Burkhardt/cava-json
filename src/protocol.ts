@@ -1,3 +1,4 @@
+import { itemId, type ItemId } from "@raikeep/lastro";
 import { createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
 export class JsonPitError extends Error {}
@@ -70,11 +71,11 @@ export function revisionId(row: Row) {
 export function copy<T>(v: T): T {
 	return decode(encode(v));
 }
-export function rowOf(v: any): Row {
+export function rowOf(v: any): Row & { Id: ItemId } {
 	if (!object(v) || typeof v.Id !== "string" || !v.Id.trim() || typeof (v.Deleted ?? false) !== "boolean") {
 		throw new PitCorruptError("Invalid fragment");
 	}
-	const row = { ...v, Id: v.Id, Modified: iso(ticks(v.Modified)), Deleted: v.Deleted ?? false };
+	const row = { ...v, Id: itemId(v.Id), Modified: iso(ticks(v.Modified)), Deleted: v.Deleted ?? false };
 	const d = v[marker];
 	if (
 		d !== undefined &&
@@ -110,6 +111,7 @@ function merge(target: Document, patch: Document): boolean {
 	return removed;
 }
 export class PitItem {
+	declare Id: ItemId;
 	[key: string]: any;
 	constructor(data: Document | string) {
 		Object.defineProperties(
@@ -118,7 +120,7 @@ export class PitItem {
 		);
 	}
 	get id() {
-		return this.Id as string;
+		return this.Id;
 	}
 	extendWith(patch: Document) {
 		for (const [key, v] of Object.entries(patch)) {
@@ -143,7 +145,8 @@ export class PitItem {
 export class PitItems {
 	readonly history: Row[] = [];
 	private keys = new Set<string>();
-	constructor(readonly id: string) {}
+	readonly id: ItemId;
+	constructor(id: string) { this.id = itemId(id); }
 	push(row: Row) {
 		const id = revisionId(row);
 		if (this.keys.has(id)) return false;

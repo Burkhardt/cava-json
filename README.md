@@ -86,3 +86,9 @@ been verified for this engine.
 ---
 
 [RAIkeep](https://github.com/Burkhardt/RAIkeep) · [Lastro](https://github.com/Burkhardt/lastro) · [Bitola](https://github.com/Burkhardt/bitola) · [Report an issue](https://github.com/Burkhardt/cava-json/issues) · [Apache 2.0](https://github.com/Burkhardt/cava-json/blob/main/LICENSE)
+
+### Item identity
+
+`PitItem.id`, `PitItem.Id` and `PitItems.id` expose Lastro's `ItemId`
+type. The serialized representation remains a string. Existing callers
+can continue supplying ordinary strings.
