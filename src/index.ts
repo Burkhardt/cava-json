@@ -1,7 +1,10 @@
+import { removeProperty } from "./mutation.js";
 import { Os, RaiPath, segment, TextFile } from "@raikeep/lastro";
 import { randomUUID } from "node:crypto";
 import { owner, PitFile, Ticket } from "./storage.js";
 import {
+	businessData,
+	plain,
 	copy,
 	Document,
 	encode,
@@ -14,6 +17,7 @@ import {
 	PitItem,
 	PitItems,
 	ProtectedAttributeError,
+	rejectNullProperties,
 	revisionId,
 	Row,
 	rowOf,
@@ -62,17 +66,32 @@ function delta(before: Document, after: Document): Document {
 	}
 	return patch;
 }
+// A missing key on an existing bucket is a raw deletion. Replacing the
+// bucket by assignment is a whole-value operation, including omitted keys.
+function buckets(item: Document, seen = new WeakSet<object>()) {
+	seen.add(item);
+	for (const value of Object.values(item)) if (plain(value) && !seen.has(value)) buckets(value, seen);
+	return seen;
+}
+function checkRemoval(before: Document, item: Document, seen: WeakSet<object>, prefix = "") {
+	if (!seen.has(item)) return;
+	for (const key of Object.keys(before)) {
+		if (!Object.hasOwn(item, key))
+			throw new JsonPitError("Cannot remove " + prefix + key + " directly. Use deleteProperty or deletePropertyPath.");
+		if (object(before[key]) && plain(item[key])) checkRemoval(before[key], item[key], seen, prefix + key + ".");
+	}
+}
 function refresh(target: Document, next: Document) {
 	for (const k of Object.keys(target)) if (!Object.hasOwn(next, k)) delete target[k];
 	for (const [k, v] of Object.entries(next)) {
-		if (Object.hasOwn(target, k) && object(target[k]) && object(v)) refresh(target[k], v);
+		if (Object.hasOwn(target, k) && plain(target[k]) && object(v)) refresh(target[k], v);
 		else Object.defineProperty(target, k, { value: v, writable: true, configurable: true, enumerable: true });
 	}
 }
 export class Pit extends JsonPitBase implements Iterable<PitItems> {
 	private histories = new Map<string, PitItems>();
 	private dirty: Row[] = [];
-	private live = new Map<string, { item: PitItem; before: Document }>();
+	private live = new Map<string, { item: PitItem; before: Document; seen: WeakSet<object> }>();
 	private enabled = false;
 	private seenCanonical = false;
 	private closed = false;
@@ -108,12 +127,42 @@ export class Pit extends JsonPitBase implements Iterable<PitItems> {
 		}
 		refresh(tracked.item, next);
 		tracked.before = copy(next);
+		tracked.seen = buckets(tracked.item);
+	}
+	private track(id: string, item: PitItem) {
+		this.live.set(id, { item, before: copy(item), seen: buckets(item) });
+		removeProperty.set(item, (keys) => {
+			this.check(true);
+			this.flush();
+			if (this.live.get(id)?.item !== item) throw new JsonPitError("Stale item");
+			let current: any = item;
+			for (const key of keys) {
+				if (!object(current)) throw new JsonPitError("Cannot traverse non-object property");
+				if (!Object.hasOwn(current, key)) return;
+				current = current[key];
+			}
+			let patch: any = null;
+			for (const key of keys.reverse()) patch = { [key]: patch };
+			this.append({ Id: id, ...patch, Modified: now(), Deleted: false });
+		});
 	}
 	private flush() {
-		for (const [id, { item, before }] of this.live) {
-			const patch = delta(before, item);
-			if (reserved.some((k) => Object.hasOwn(patch, k))) {
-				throw new ProtectedAttributeError("Engine metadata changed");
+		for (const [id, state] of this.live) {
+			const { item, before, seen } = state;
+			let patch: Document;
+			try {
+				const current = businessData(item);
+				rejectNullProperties(current);
+				checkRemoval(before, item, seen);
+				patch = delta(before, current);
+				if (reserved.some((k) => Object.hasOwn(patch, k))) {
+					throw new ProtectedAttributeError("Engine metadata changed");
+				}
+				encode(patch);
+			} catch (error) {
+				refresh(item, copy(before));
+				state.seen = buckets(item);
+				throw error;
 			}
 			if (Object.keys(patch).length) this.append({ Id: id, ...patch, Modified: now(), Deleted: false });
 		}
@@ -157,14 +206,21 @@ export class Pit extends JsonPitBase implements Iterable<PitItems> {
 	}
 	add(item: Document) {
 		this.check(true);
-		this.flush();
-		if (this.live.get(item.Id)?.item === item) return false;
-		if (["Modified", "Deleted", marker].some((k) => Object.hasOwn(item, k))) {
+		if (this.live.get(item.Id)?.item === item) {
+			this.flush();
+			return false;
+		}
+		const values = businessData(item);
+		if (!plain(values)) throw new JsonPitError("Expected an item object");
+		rejectNullProperties(values);
+		if (["Modified", "Deleted", marker].some((k) => Object.hasOwn(values, k))) {
 			throw new ProtectedAttributeError("Use a fresh sparse delta");
 		}
-		const added = this.append({ ...item, Id: item.Id, Modified: now(), Deleted: false });
+		this.flush();
+		const added = this.append({ ...values, Id: values.Id, Modified: now(), Deleted: false });
 		if (item instanceof PitItem && !this.live.has(item.Id)) {
-			this.live.set(item.Id, { item, before: {} });
+			refresh(item, values);
+			this.track(item.Id, item);
 			this.update(item.Id);
 		}
 		return added;
@@ -181,7 +237,7 @@ export class Pit extends JsonPitBase implements Iterable<PitItems> {
 		const live = this.live.get(id);
 		if (live) return live.item;
 		const item = this.histories.get(id)?.project() ?? null;
-		if (item) this.live.set(id, { item, before: copy(item) });
+		if (item) this.track(id, item);
 		return item;
 	}
 	getWithout(id: string, ids: string[], at?: string) {

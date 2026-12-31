@@ -1,3 +1,4 @@
+import { removeProperty } from "./mutation.js";
 import { itemId, type ItemId } from "@raikeep/lastro";
 import { createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
@@ -110,37 +111,85 @@ function merge(target: Document, patch: Document): boolean {
 	}
 	return removed;
 }
+// Normalize only client data. Historical encoding and RevisionId bytes stay untouched.
+export function businessData(value: any, path = "$", stack = new Set<object>()): any {
+	if (value === undefined || typeof value === "function" || typeof value === "symbol")
+		throw new JsonPitError("Unsupported JSON value at " + path);
+	if (value === null || typeof value !== "object" || value instanceof Real) return value;
+	if (stack.has(value)) throw new JsonPitError("Circular value at " + path);
+	stack.add(value);
+	try {
+		if (typeof value.toJSON === "function") return businessData(value.toJSON(), path, stack);
+		if (Array.isArray(value)) return Array.from(value, (v, i) => businessData(v, path + "[" + i + "]", stack));
+		if (!plain(value) && !(value instanceof PitItem))
+			throw new JsonPitError("Unsupported JSON value at " + path + ". Supply plain data or implement toJSON().");
+		const result = Object.create(null);
+		for (const [key, v] of Object.entries(value)) result[key] = businessData(v, path + "." + key, stack);
+		return result;
+	} finally {
+		stack.delete(value);
+	}
+}
+
+export function plain(value: any) {
+	return object(value) && [null, Object.prototype].includes(Object.getPrototypeOf(value));
+}
+
+export class NullPropertyError extends JsonPitError {}
+export function rejectNullProperties(value: Document, prefix = "") {
+	for (const [key, v] of Object.entries(value)) {
+		const path = prefix + key;
+		if (v === null) throw new NullPropertyError("Property '" + path + "' cannot be null. Omit it or use deletePropertyPath.");
+		if (object(v)) rejectNullProperties(v, path + ".");
+	}
+}
+
 export class PitItem {
 	declare Id: ItemId;
 	[key: string]: any;
 	constructor(data: Document | string) {
-		Object.defineProperties(
-			this,
-			Object.getOwnPropertyDescriptors(typeof data === "string" ? { Id: data } : copy(data)),
-		);
+		const values = typeof data === "string" ? { Id: data } : copy(businessData(data));
+		if (!object(values)) throw new JsonPitError("Expected an item object");
+		rejectNullProperties(values);
+		Object.defineProperties(this, Object.getOwnPropertyDescriptors(values));
 	}
 	get id() {
 		return this.Id;
 	}
 	extendWith(patch: Document) {
-		for (const [key, v] of Object.entries(patch)) {
+		const values = copy(businessData(patch));
+		if (!object(values)) throw new JsonPitError("Expected a patch object");
+		rejectNullProperties(values);
+		for (const key of Object.keys(values)) {
 			if (["Id", "Modified", "Deleted", marker, "__proto__"].includes(key)) {
 				throw new ProtectedAttributeError(key);
 			}
-			this[key] = v;
 		}
+		merge(this, values);
 		return this;
+	}
+	deleteProperty(name: string) {
+		return removeKeys(this, [name]);
 	}
 	deletePropertyPath(path: string) {
-		const keys = path.split(".");
-		if (keys.some((k) => !k || ["constructor", "__proto__", "prototype"].includes(k))) {
-			throw new Error("Invalid path");
-		}
-		let target: Document = this;
-		for (const k of keys.slice(0, -1)) target = target[k] ??= {};
-		target[keys.at(-1)!] = null;
-		return this;
+		return removeKeys(this, path.split("."));
 	}
+}
+
+function removeKeys(item: PitItem, keys: string[]) {
+	if (keys.some((k) => !k || ["constructor", "__proto__", "prototype"].includes(k))) {
+		throw new Error("Invalid path");
+	}
+	if (["Id", "Modified", "Deleted", marker].includes(keys[0])) throw new ProtectedAttributeError(keys[0]);
+	const remove = removeProperty.get(item);
+	if (remove) {
+		remove(keys);
+		return item;
+	}
+	let target: Document = item;
+	for (const k of keys.slice(0, -1)) target = target[k] ??= {};
+	target[keys.at(-1)!] = null;
+	return item;
 }
 export class PitItems {
 	readonly history: Row[] = [];

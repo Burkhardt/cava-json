@@ -92,3 +92,12 @@ been verified for this engine.
 `PitItem.id`, `PitItem.Id` and `PitItems.id` expose Lastro's `ItemId`
 type. The serialized representation remains a string. Existing callers
 can continue supplying ordinary strings.
+
+## Sparse changes and explicit deletion
+
+A patch merges objects recursively. Assigning a property replaces that value,
+including its nested fields. An empty list replaces the previous list.
+Omit unchanged keys. A null property rejects the change. Delete a property
+explicitly on the live item or use the CLI `delete-property` command.
+
+See the [migration examples and history contract](https://github.com/Burkhardt/RAIkeep/blob/main/doc/DECISION_CR124_Explicit_Deletion_and_Migration.md).

@@ -1,0 +1,16 @@
+{
+  "school": [
+    {"SchoolName":"Correia Middle School"},
+    {"School":"CMS","SchoolName":"Correia Middle School"}
+  ],
+  "valid":{"School":"PLHS"},
+  "invalid":{"School":"PLHS","SchoolName":null},
+  "pair":{"School":"PLHS","SchoolName":"Point Loma High School"},
+  "vasco":{"What":{"Target":["Show1"]}},
+  "mixed":{"Prepared":true,"What":null},
+  "nested":{"What":{"Target":null}},
+  "live":{"Status":"Open","Who":{"A":["p1"],"B":["p2"]},"F":"x"},
+  "values":{"Flag":false,"Count":0,"Text":"","List":[],"Data":[1,null,{"a":null}],"Object":{}},
+  "votes":{"Votes":{"p1":{"Accepted":"4..6","Rejected":"1"},"p2":{"Accepted":"5"}}},
+  "vote":{"Votes":{"p1":{"Accepted":"7"}}}
+}

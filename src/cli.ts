@@ -3,8 +3,8 @@ import { version } from "./version.js";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, resolve, sep } from "node:path";
 import JSON5 from "json5";
-import { CliHelpStyle, Os, RaiPath, RaiRelPath, segment, TextFile } from "@raikeep/lastro";
-import { decode, Document, encode, iso, object, Pit, Query, ticks } from "./index.js";
+import { itemId, CliHelpStyle, Os, RaiPath, RaiRelPath, segment, TextFile } from "@raikeep/lastro";
+import { marker, rejectNullProperties, decode, Document, encode, iso, object, Pit, Query, ticks } from "./index.js";
 import { help, providers as configuredProviders } from "./help.js";
 import { audit, maintenance } from "./maintenance.js";
 
@@ -157,6 +157,13 @@ function seedRows(source: string) {
 		});
 	if (!rows.length || rows.some((r) => !object(r) || typeof r.Id !== "string" || !r.Id.trim())) {
 		throw Error("Invalid seed target");
+	}
+	for (const row of rows) {
+		itemId(row.Id);
+		if (["Modified", "Deleted", marker].some(key => Object.hasOwn(row, key))) {
+			throw Error("Use a fresh sparse delta");
+		}
+		rejectNullProperties(row);
 	}
 	return rows;
 }
@@ -370,6 +377,8 @@ async function run() {
 		const stem = resolve(v.source, p.directory.name);
 		const rows = seedRows(wwwa ? stem + ".json5" : v.source);
 		if (has("patch") && rows.some((r) => !p.get(r.Id))) throw Error("Missing seed target");
+		return { p, rows };
+	}).map(({ p, rows }) => {
 		const unchanged: string[] = [];
 		for (const row of rows) if (!p.add(row)) unchanged.push(row.Id);
 		return { p, rows, unchanged };
