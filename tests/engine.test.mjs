@@ -184,3 +184,30 @@ test("CR124 typed votes, assignment, deep merge and non-data values", async (t) 
 	assert.deepEqual(reopened.Votes, { p1: { Accepted: "9" }, p2: { Accepted: "5" } });
 	assert.equal(reopened.Start, "2026-12-31T02:00:00.000Z");
 });
+
+test("CR127 detached and live Note omission and explicit clear", async (t) => {
+	const dir = fixture(t), pit = new Pit(dir, { unflagged: true });
+	pit.add({ Id: "B", Note: 0 });
+	assert.equal(pit.get("B").Note, "0");
+	pit.add({ Id: "A" });
+	const item = pit.get("A");
+	assert.equal(item.Note, "");
+	item.Note = "old";
+	const delta = new PitItem("A");
+	assert.equal(delta.Note, "");
+	delta.extendWith({ Votes: { "7011": 1 } });
+	pit.add(delta);
+	assert.equal(item.Note, "old");
+	assert.equal(Object.hasOwn(pit.history("A")[0], "Note"), false);
+	assert.throws(() => item.extendWith({ Note: null }));
+	item.deletePropertyPath("Note");
+	assert.equal(item.Note, "");
+	item.Note = "again";
+	const clear = new PitItem("A");
+	clear.Note = "";
+	pit.add(clear);
+	await pit.save();
+	const reader = new Pit(dir, { readOnly: true });
+	assert.equal(reader.get("A").Note, "");
+	assert.deepEqual(reader.history("A").slice(0, 3).map(r => r.Note), ["", "again", ""]);
+});

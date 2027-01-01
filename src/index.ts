@@ -141,7 +141,7 @@ export class Pit extends JsonPitBase implements Iterable<PitItems> {
 				if (!Object.hasOwn(current, key)) return;
 				current = current[key];
 			}
-			let patch: any = null;
+			let patch: any = keys.length === 1 && keys[0] === "Note" ? "" : null;
 			for (const key of keys.reverse()) patch = { [key]: patch };
 			this.append({ Id: id, ...patch, Modified: now(), Deleted: false });
 		});

@@ -153,6 +153,12 @@ export class PitItem {
 		rejectNullProperties(values);
 		Object.defineProperties(this, Object.getOwnPropertyDescriptors(values));
 	}
+	// A detached item's default must stay out of the enumerable change payload.
+	get Note(): string { return ""; }
+	set Note(value: string) {
+		if (value == null) throw new NullPropertyError("Note cannot be null.");
+		Object.defineProperty(this, "Note", { value, writable: true, enumerable: true, configurable: true });
+	}
 	get id() {
 		return this.Id;
 	}
@@ -232,7 +238,10 @@ export class PitItems {
 			if (!state || state.Deleted) state = {};
 			merge(state, r);
 		}
-		return state ? new PitItem(state) : null;
+		if (!state) return null;
+		// Fill in the projection only. Original rows retain their revision identities.
+		state.Note = String(state.Note ?? "");
+		return new PitItem(state);
 	}
 	audit() {
 		const removed = this.revoked();
